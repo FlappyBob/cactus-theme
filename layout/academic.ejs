@@ -1,34 +1,14 @@
 <%
-  var ac = site.data.academic || {};
-  var papers = Array.isArray(ac.papers) ? ac.papers : [];
-  var socialLinks = Array.isArray(ac.social_links) ? ac.social_links : [];
-  var bio = Array.isArray(ac.bio) ? ac.bio : [];
-  var displayName = ac.name || config.author;
-  var showResearch = ac.show_research === true;
-  var featured = papers.find(function(paper) { return paper.highlight; });
-  var regularPapers = papers.filter(function(paper) { return !paper.highlight; });
-
-  function mdLinks(str) {
-    if (!str) return '';
-    return str.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
-  }
-
-  function renderAuthors(authors) {
-    if (!authors || !authors.length) return '';
-    return authors.map(function(author) {
-      if (author.me) return '<strong>' + author.name + '</strong>';
-      if (author.url) return '<a href="' + author.url + '">' + author.name + '</a>';
-      return author.name;
-    }).join(', ');
-  }
-
-  function renderPaperLinks(paper) {
-    var paperLinks = paper.links || [];
-    if (!paperLinks.length && paper.url) {
-      paperLinks = [{ text: 'paper', url: paper.url }];
-    }
-    return paperLinks;
-  }
+  // All homepage content lives in source/index.md: front matter for name/links, body for the text.
+  // /academic/ shows the same content, so read it from that file rather than from the current page.
+  var home = page.source === 'index.md' ? page : (site.pages.findOne({ source: 'index.md' }) || page);
+  var displayName = home.name || config.author;
+  var iconLabels = { linkedin: 'LinkedIn', zhihu: '知乎', misc: 'Misc', cv: 'CV', blog: 'Blog', email: 'Email' };
+  var socialLinks = Object.keys(home.links || {}).map(function(icon) {
+    return { icon: icon, label: iconLabels[icon] || icon, url: home.links[icon] };
+  });
+  // The markdown renderer curls apostrophes; on this zh-CN site the curly one renders full-width ("bachelor’ s").
+  var homeContent = (home.content || '').trim().replace(/’/g, "'");
 %>
 
 <section class="academic-page" aria-label="Academic homepage">
@@ -36,18 +16,16 @@
     <div class="academic-hero-copy">
       <h1>
         <span class="academic-name-en"><%= displayName %></span>
-        <% if (ac.name_zh) { %>
-          <span class="academic-name-zh"><%= ac.name_zh %></span>
+        <% if (home.name_zh) { %>
+          <span class="academic-name-zh"><%= home.name_zh %></span>
         <% } %>
       </h1>
-      <p class="academic-tagline"><%= ac.tagline || 'Long-horizon video generation, world models, and visual intelligence.' %></p>
-
     </div>
 
     <div class="academic-visual-stack">
     <div class="academic-profile">
-      <a class="academic-avatar-link" href="<%= ac.avatar %>" aria-label="<%= displayName %> portrait">
-        <img class="academic-avatar" src="<%= ac.avatar %>" alt="<%= displayName %>" width="196" height="196" decoding="async" fetchpriority="high">
+      <a class="academic-avatar-link" href="<%= home.avatar %>" aria-label="<%= displayName %> portrait">
+        <img class="academic-avatar" src="<%= home.avatar %>" alt="<%= displayName %>" width="196" height="196" decoding="async" fetchpriority="high">
       </a>
 
 <% if (socialLinks.length) { %>
@@ -82,108 +60,17 @@
       <div class="academic-toys" aria-hidden="true"></div>
     </div>
 
-    <% if (bio.length) { %>
-      <section class="academic-bio" aria-label="Biography">
-        <% bio.forEach(function(para) { %>
-          <p><%- mdLinks(para) %></p>
-        <% }); %>
+    <% if (homeContent) { %>
+      <section class="academic-bio" aria-label="About">
+        <%- homeContent %>
       </section>
     <% } %>
   </header>
 
-  <% if (showResearch) { %>
-    <main class="academic-main">
-      <section class="academic-section research-section" aria-labelledby="research-title">
-        <div class="academic-section-header">
-          <p class="academic-kicker">Selected Work</p>
-          <h2 id="research-title">Research</h2>
-        </div>
-
-        <% if (featured) { %>
-          <article class="featured-paper<% if (!(featured.image || featured.image_hover)) { %> featured-paper-no-media<% } %>">
-            <% if (featured.image || featured.image_hover) { %>
-              <a class="featured-paper-media" href="<%= featured.url || '#' %>">
-                <img src="<%= featured.image_hover || featured.image %>" alt="<%= featured.title %> teaser" loading="lazy" decoding="async" width="800" height="500">
-              </a>
-            <% } %>
-            <div class="featured-paper-copy">
-              <p class="academic-kicker">Featured Research</p>
-              <% if (featured.url) { %>
-                <a class="paper-title-link" href="<%= featured.url %>"><h3><%= featured.title %></h3></a>
-              <% } else { %>
-                <h3><%= featured.title %></h3>
-              <% } %>
-              <% if (featured.authors && featured.authors.length) { %>
-                <p class="paper-authors"><%- renderAuthors(featured.authors) %></p>
-              <% } %>
-              <% if (featured.venue || featured.year || featured.awards) { %>
-                <p class="paper-meta"><% if (featured.venue) { %><em><%= featured.venue %></em><% } %><% if (featured.year) { %>, <%= featured.year %><% } %><% if (featured.awards) { %> <strong><%= featured.awards %></strong><% } %></p>
-              <% } %>
-              <% if (featured.description) { %>
-                <p class="paper-description"><%- mdLinks(featured.description) %></p>
-              <% } %>
-              <% var featuredLinks = renderPaperLinks(featured); %>
-              <% if (featuredLinks.length) { %>
-                <div class="paper-links">
-                  <% featuredLinks.forEach(function(link) { %>
-                    <a href="<%= link.url %>"><%= link.text %></a>
-                  <% }); %>
-                </div>
-              <% } %>
-            </div>
-          </article>
-        <% } %>
-
-        <% if (regularPapers.length) { %>
-          <div class="paper-list">
-            <% regularPapers.forEach(function(paper) { %>
-              <article class="paper-card">
-                <% if (paper.image || paper.image_hover) { %>
-                  <a class="paper-media" href="<%= paper.url || '#' %>">
-                    <img src="<%= paper.image_hover || paper.image %>" alt="<%= paper.title %> teaser" loading="lazy" decoding="async" width="800" height="600">
-                  </a>
-                <% } else { %>
-                  <div class="paper-media paper-media-placeholder" aria-hidden="true"></div>
-                <% } %>
-                <div class="paper-copy">
-                  <% if (paper.url) { %>
-                    <a class="paper-title-link" href="<%= paper.url %>"><h3><%= paper.title %></h3></a>
-                  <% } else { %>
-                    <h3><%= paper.title %></h3>
-                  <% } %>
-                  <% if (paper.authors && paper.authors.length) { %>
-                    <p class="paper-authors"><%- renderAuthors(paper.authors) %></p>
-                  <% } %>
-                  <% if (paper.venue || paper.year || paper.awards) { %>
-                    <p class="paper-meta"><% if (paper.venue) { %><em><%= paper.venue %></em><% } %><% if (paper.year) { %>, <%= paper.year %><% } %><% if (paper.awards) { %> <strong><%= paper.awards %></strong><% } %></p>
-                  <% } %>
-                  <% if (paper.description) { %>
-                    <p class="paper-description"><%- mdLinks(paper.description) %></p>
-                  <% } %>
-                  <% var paperLinks = renderPaperLinks(paper); %>
-                  <% if (paperLinks.length) { %>
-                    <div class="paper-links">
-                      <% paperLinks.forEach(function(link) { %>
-                        <a href="<%= link.url %>"><%= link.text %></a>
-                      <% }); %>
-                    </div>
-                  <% } %>
-                </div>
-              </article>
-            <% }); %>
-          </div>
-        <% } else if (!featured) { %>
-          <div class="empty-research">
-            <p>Publications will appear here.</p>
-          </div>
-        <% } %>
-      </section>
-    </main>
-  <% } %>
 
   <footer class="academic-footer">
     <span>&copy; <%= new Date().getFullYear() %> <%= displayName %>.</span>
-    <div class="site-last-updated">Last updated: July 2026</div>
+    <div class="site-last-updated">Last updated: <%= home.last_updated || '' %></div>
   </footer>
 </section>
 <a class="academic-bar-sign" href="/blog/" aria-label="Bar VA-11 Hall-A (Blog)">
