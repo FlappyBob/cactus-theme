@@ -3,7 +3,7 @@
   // /academic/ shows the same content, so read it from that file rather than from the current page.
   var home = page.source === 'index.md' ? page : (site.pages.findOne({ source: 'index.md' }) || page);
   var displayName = home.name || config.author;
-  var iconLabels = { linkedin: 'LinkedIn', zhihu: '知乎', misc: 'Misc', cv: 'CV', blog: 'Blog', email: 'Email' };
+  var iconLabels = { linkedin: 'LinkedIn', zhihu: '知乎', gallery: 'Gallery', misc: 'Misc', cv: 'CV', blog: 'Blog', email: 'Email' };
   var socialLinks = Object.keys(home.links || {}).map(function(icon) {
     return { icon: icon, label: iconLabels[icon] || icon, url: home.links[icon] };
   });
@@ -44,11 +44,15 @@
                   <path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5h3.6L18.6 9a2.05 2.05 0 0 0-2.9-2.9L5.2 16.6l-.7 2.9ZM14.4 7.4l2.9 2.9M12.5 19.5h7" />
 <% } else if (social.icon === 'zhihu') { %>
                   <path fill="currentColor" d="M5.721 0C2.251 0 0 2.25 0 5.719V18.28C0 21.751 2.252 24 5.721 24h12.56C21.751 24 24 21.75 24 18.281V5.72C24 2.249 21.75 0 18.281 0zm1.964 4.078c-.271.73-.5 1.434-.68 2.11h4.587c.545-.006.445 1.168.445 1.171H9.384a58.104 58.104 0 0 1-.112 3.797h2.712c.388.023.393 1.251.393 1.266H9.183a9.223 9.223 0 0 1-.408 2.102l.757-.604c.452.456 1.512 1.712 1.906 2.177.473.681.063 2.081.063 2.081l-2.794-3.382c-.653 2.518-1.845 3.607-1.845 3.607-.523.468-1.58.82-2.64.516 2.218-1.73 3.44-3.917 3.667-6.497H4.491c0-.015.197-1.243.806-1.266h2.71c.024-.32.086-3.254.086-3.797H6.598c-.136.406-.158.447-.268.753-.594 1.095-1.603 1.122-1.907 1.155.906-1.821 1.416-3.6 1.591-4.064.425-1.124 1.671-1.125 1.671-1.125zM13.078 6h6.377v11.33h-2.573l-2.184 1.373-.401-1.373h-1.219zm1.313 1.219v8.86h.623l.263.937 1.455-.938h1.456v-8.86z" />
+<% } else if (social.icon === 'gallery') { %>
+                  <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+                    <rect x="1.7" y="5.7" width="20.6" height="14.4" rx="2.5" />
+                    <circle cx="13" cy="13" r="4.5" />
+                    <path d="M4.5 5.7V3.9h4v1.8" />
+                  </g>
+                  <rect x="4" y="8.1" width="3.4" height="2.1" rx=".5" fill="currentColor" />
 <% } else if (social.icon === 'misc') { %>
-                  <rect x="3" y="3" width="7" height="7" rx="1" fill="currentColor" />
-                  <rect x="14" y="3" width="7" height="7" rx="1" fill="currentColor" />
-                  <rect x="3" y="14" width="7" height="7" rx="1" fill="currentColor" />
-                  <rect x="14" y="14" width="7" height="7" rx="1" fill="currentColor" />
+                  <text x="12" y="15.8" text-anchor="middle" fill="currentColor" font-family="Arial, sans-serif" font-weight="700" font-size="11.2" letter-spacing="-.5">misc</text>
 <% } %>
               </svg>
             </a>

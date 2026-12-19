@@ -1,0 +1,325 @@
+<%
+  // Photos come from source/_data/gallery.yml, generated from the blog's gallery/gallery.md
+  // list by `npm run gallery`. Each album is one "post" of photos; newest album first.
+  var gallery = (site.data && site.data.gallery) || {};
+  var albums = (gallery.albums || []).slice().sort(function (a, b) {
+    return String(b.date || '').localeCompare(String(a.date || ''));
+  });
+  function photoUrl(album, file) { return url_for('/gallery/photos/' + album.slug + '/' + file); }
+  function thumbName(file) { return file.replace(/\.[^.]+$/, '.thumb.jpg'); }
+  var intro = (page.content || '').trim();
+%>
+<link rel="stylesheet" type="text/css" href="<%- url_for('/academic/stylesheet.css') %>">
+<link rel="stylesheet" href="<%= url_for('/gallery/exhibition.css') %>">
+
+<style>
+  html, body {
+    background: #f6f4ef !important;
+    color: #222 !important;
+    border-top: none !important;
+  }
+  #header, #footer, .article-title { display: none !important; }
+  body.page-layout-gallery { max-width: none !important; padding: 0 !important; }
+  .content { background: transparent !important; padding: 0 !important; max-width: none !important; }
+  .gallery-page {
+    /* .content is a flex container here; take the full row instead of shrinking to the text. */
+    width: 100% !important;
+    box-sizing: border-box;
+    max-width: 1320px !important;
+    margin: 0 auto !important;
+    padding: 28px 20px 64px !important;
+    font-family: inherit;
+  }
+  .gallery-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+  .gallery-top h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #222 !important;
+  }
+  .gallery-top a, .gallery-intro a { color: #1772d0 !important; background-image: none !important; }
+  .gallery-top a:hover, .gallery-intro a:hover { color: #f09228 !important; }
+  .gallery-intro { color: #555; line-height: 1.7; max-width: 720px; margin-bottom: 12px; }
+  .gallery-intro p { margin: 0 0 8px; }
+  .gallery-empty { color: #777; padding: 48px 0; }
+
+  .gallery-album { margin-top: 44px; }
+  .gallery-album-head h2 {
+    margin: 0;
+    font-size: 21px !important;
+    font-weight: 600 !important;
+    color: #222 !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+  }
+  .gallery-album-head h2::before { content: none !important; }
+  .gallery-album-meta { color: #777; font-size: 14px; margin-top: 4px; }
+  .gallery-album-note { color: #444; line-height: 1.7; margin: 8px 0 0; max-width: 720px; }
+
+  /* Justified rows: every photo keeps its aspect ratio and each row fills the width. */
+  .gallery-grid {
+    --row: 260px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .gallery-grid::after { content: ''; flex-grow: 1000000; }
+  .gallery-item {
+    position: relative;
+    flex-grow: var(--ar);
+    flex-basis: calc(var(--ar) * var(--row));
+    margin: 0 0 6px;
+  }
+  .gallery-item figcaption {
+    margin-top: 6px;
+    color: #555;
+    font-size: 13.5px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .gallery-item > a {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    background: #e6e2d9;
+    padding-bottom: calc(100% / var(--ar));
+    background-image: none !important;
+  }
+  .gallery-item img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity .25s ease, transform .4s ease;
+  }
+  .gallery-item a:hover img { transform: scale(1.015); }
+  .gallery-item a:focus-visible { outline: 2px solid #222; outline-offset: 2px; }
+  @media (max-width: 720px) { .gallery-grid { --row: 170px; gap: 4px; } }
+  @media (max-width: 420px) { .gallery-grid { --row: 100px; } }
+
+  /* Lightbox */
+  .gallery-lightbox {
+    width: 100vw; height: 100vh; max-width: none; max-height: none;
+    margin: 0; padding: 0; border: 0;
+    background: rgba(12, 12, 12, .96);
+    color: #eee;
+  }
+  .gallery-lightbox::backdrop { background: rgba(12, 12, 12, .96); }
+  .gallery-lightbox[open] { display: flex; flex-direction: column; }
+  .gallery-lightbox-stage {
+    flex: 1; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px 64px 0;
+  }
+  .gallery-lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .gallery-lightbox-info {
+    padding: 12px 20px 18px;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .gallery-lightbox-caption { color: #eee; }
+  .gallery-lightbox-exif { color: #999; font-size: 12.5px; letter-spacing: .02em; }
+  .gallery-lightbox button {
+    position: absolute;
+    background: transparent; border: 0; color: #ccc;
+    font-size: 34px; line-height: 1; cursor: pointer;
+    padding: 12px 16px;
+  }
+  .gallery-lightbox button:hover, .gallery-lightbox button:focus-visible { color: #fff; }
+  .gallery-lightbox-close { top: 6px; right: 8px; }
+  .gallery-lightbox-prev { left: 4px; top: 50%; transform: translateY(-50%); }
+  .gallery-lightbox-next { right: 4px; top: 50%; transform: translateY(-50%); }
+  .gallery-lightbox-count { position: absolute; top: 18px; left: 20px; color: #888; font-size: 13px; }
+  @media (max-width: 720px) {
+    .gallery-lightbox-stage { padding: 48px 0 0; }
+    .gallery-lightbox-prev, .gallery-lightbox-next { top: auto; bottom: 6px; transform: none; }
+  }
+</style>
+
+<section class="gallery-page" aria-label="Photo gallery">
+  <div class="gallery-top">
+    <h1><%= page.title || 'Gallery' %></h1>
+    <a href="<%- url_for('/') %>"><%= config.author || 'Home' %></a>
+  </div>
+<% if (intro) { %>
+  <div class="gallery-intro"><%- intro %></div>
+<% } %>
+
+<% if (!albums.length) { %>
+  <p class="gallery-empty">No photos yet.</p>
+<% } %>
+
+<% albums.forEach(function (album) { %>
+  <section class="gallery-album" id="<%= album.slug %>" aria-label="<%= album.title %>"
+           data-location="<%= album.location || '' %>">
+    <header class="gallery-album-head">
+      <div>
+        <h2><%= album.title %></h2>
+        <div class="gallery-album-meta"><%= [album.date, album.location].filter(Boolean).join(' · ') %></div>
+<% if (album.note) { %>
+        <p class="gallery-album-note"><%= album.note %></p>
+<% } %>
+      </div>
+<% if (album.photos && album.photos.length) { %>
+      <button type="button" class="exhibition-enter" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M3 20V4h18v16M3 4l6 5v9l-6 2m18-16-6 5v9l6 2M9 9h6M9 18h6"/>
+        </svg>
+        Enter the exhibition
+        <svg viewBox="0 0 28 16" width="28" height="16" aria-hidden="true">
+          <path d="M1 8h25m-6-6 6 6-6 6"/>
+        </svg>
+      </button>
+<% } %>
+    </header>
+    <div class="gallery-grid">
+<% (album.photos || []).forEach(function (photo) {
+     var ar = (photo.width && photo.height) ? (photo.width / photo.height).toFixed(4) : '1.5000';
+     var alt = photo.caption || album.title; %>
+      <figure class="gallery-item" style="--ar: <%= ar %>">
+        <a href="<%- photoUrl(album, photo.file) %>"
+           data-caption="<%= photo.caption || '' %>"
+           data-exif="<%= photo.exif || '' %>">
+          <img src="<%- photoUrl(album, thumbName(photo.file)) %>" alt="<%= alt %>"
+               width="<%= photo.width %>" height="<%= photo.height %>" loading="lazy" decoding="async">
+        </a>
+<% if (photo.caption) { %>
+        <figcaption><%= photo.caption %></figcaption>
+<% } %>
+      </figure>
+<% }); %>
+    </div>
+  </section>
+<% }); %>
+</section>
+
+<dialog class="exhibition" aria-labelledby="exhibition-title" translate="no">
+  <div class="exhibition-stage"></div>
+  <div class="exhibition-top">
+    <span id="exhibition-title"></span>
+    <button type="button" class="exhibition-mouse" title="Toggle mouse look (F)" hidden>
+      <span>Mouse look</span><kbd>F</kbd>
+    </button>
+    <button type="button" class="exhibition-exit" title="Exit (Esc)">
+      Exit <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 3l14 14M3 17 17 3"/></svg>
+    </button>
+  </div>
+  <div class="exhibition-bottom">
+    <div>
+      <span class="exhibition-help">WASD to walk · Drag to look</span>
+      <button type="button" class="exhibition-home" title="Return to entrance (Home)" hidden>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+          <path d="M3 20V4h18v16M3 4l6 5v9l-6 2m18-16-6 5v9l6 2M9 9h6M9 18h6"/>
+        </svg> Back to entrance
+      </button>
+    </div>
+    <div class="exhibition-nav">
+      <button type="button" class="exhibition-prev" aria-label="Previous photograph" title="Previous (Page Up)">
+        <svg viewBox="0 0 36 18" width="36" height="18" aria-hidden="true"><path d="M35 9H2m7-7L2 9l7 7"/></svg>
+      </button>
+      <span class="exhibition-count" aria-live="polite" aria-atomic="true"></span>
+      <button type="button" class="exhibition-next" aria-label="Next photograph" title="Next (Page Down)">
+        <svg viewBox="0 0 36 18" width="36" height="18" aria-hidden="true"><path d="M1 9h33m-7-7 7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="exhibition-info">
+      <span class="exhibition-tip">Click a photograph</span>
+      <button type="button" class="exhibition-label" aria-controls="exhibition-card" aria-haspopup="dialog" hidden>
+        Wall label
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M2 4h20v16H2zM6 9h12M6 13h8"/></svg>
+      </button>
+    </div>
+  </div>
+  <dialog id="exhibition-card" aria-label="Wall label">
+    <form method="dialog">
+      <button aria-label="Close wall label">
+        <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M3 3l14 14M3 17 17 3"/></svg>
+      </button>
+    </form>
+    <div class="exhibition-caption"></div>
+    <div class="exhibition-location"></div>
+    <div class="exhibition-exif"></div>
+  </dialog>
+</dialog>
+<script type="module" src="<%= url_for('/gallery/exhibition.js') %>"></script>
+
+<dialog class="gallery-lightbox" aria-label="Photo viewer">
+  <span class="gallery-lightbox-count"></span>
+  <button type="button" class="gallery-lightbox-close" aria-label="Close">&times;</button>
+  <button type="button" class="gallery-lightbox-prev" aria-label="Previous photo">&#8249;</button>
+  <button type="button" class="gallery-lightbox-next" aria-label="Next photo">&#8250;</button>
+  <div class="gallery-lightbox-stage"><img alt=""></div>
+  <div class="gallery-lightbox-info">
+    <div class="gallery-lightbox-caption"></div>
+    <div class="gallery-lightbox-exif"></div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  var box = document.querySelector('.gallery-lightbox');
+  if (!box || typeof box.showModal !== 'function') return; // links still open the full photo
+  var links = Array.prototype.slice.call(document.querySelectorAll('.gallery-item > a'));
+  var img = box.querySelector('.gallery-lightbox-stage img');
+  var cap = box.querySelector('.gallery-lightbox-caption');
+  var exif = box.querySelector('.gallery-lightbox-exif');
+  var count = box.querySelector('.gallery-lightbox-count');
+  var index = 0;
+
+  function show(i) {
+    index = (i + links.length) % links.length;
+    var a = links[index];
+    img.src = a.getAttribute('href');
+    img.alt = a.querySelector('img').alt;
+    cap.textContent = a.dataset.caption || '';
+    exif.textContent = a.dataset.exif || '';
+    count.textContent = (index + 1) + ' / ' + links.length;
+    [index + 1, index - 1].forEach(function (j) {
+      var n = links[(j + links.length) % links.length];
+      if (n) { var pre = new Image(); pre.src = n.getAttribute('href'); }
+    });
+  }
+
+  links.forEach(function (a, i) {
+    a.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      show(i);
+      box.showModal();
+    });
+  });
+  box.querySelector('.gallery-lightbox-close').addEventListener('click', function () { box.close(); });
+  box.querySelector('.gallery-lightbox-prev').addEventListener('click', function () { show(index - 1); });
+  box.querySelector('.gallery-lightbox-next').addEventListener('click', function () { show(index + 1); });
+  box.addEventListener('click', function (e) {
+    if (e.target === box || e.target.classList.contains('gallery-lightbox-stage')) box.close();
+  });
+  box.addEventListener('close', function () { img.removeAttribute('src'); });
+  document.addEventListener('keydown', function (e) {
+    if (!box.open) return;
+    if (e.key === 'ArrowRight') show(index + 1);
+    else if (e.key === 'ArrowLeft') show(index - 1);
+  });
+  var startX = null;
+  box.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', function (e) {
+    if (startX === null) return;
+    var dx = e.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+    startX = null;
+  });
+})();
+</script>
